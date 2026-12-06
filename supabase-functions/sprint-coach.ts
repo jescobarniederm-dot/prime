@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { addDays, admin, allowed, claude, cors, json, leerDias, system, userFrom, ymdCL } from "./_shared.ts";
+import { addDays, admin, allowed, claude, cors, json, leerDias, leerMemoria, system, userFrom, ymdCL } from "./_shared.ts";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 
 // POST { mensaje: string, foto_path?: string }
@@ -35,9 +35,9 @@ Deno.serve(async (req) => {
     await sb.from("sprint_chat").insert({ user_id: user.id, role: "user", content: texto, foto_path: foto_path || null });
 
     const hoy = ymdCL();
-    const ctx = await leerDias(sb, user.id, addDays(hoy, -6), addDays(hoy, 1));
+    const [ctx, mem] = await Promise.all([leerDias(sb, user.id, addDays(hoy, -6), addDays(hoy, 3)), leerMemoria(sb, user.id)]);
     const msgs = [...h.map((m) => ({ role: m.role, content: m.content })), { role: "user", content }];
-    const respuesta = await claude(sb, user.id, system(hoy, ctx), msgs);
+    const respuesta = await claude(sb, user.id, system(hoy, ctx, mem), msgs);
 
     await sb.from("sprint_chat").insert({ user_id: user.id, role: "assistant", content: respuesta });
     return json({ texto: respuesta });

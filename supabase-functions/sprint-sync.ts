@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { addDays, admin, allowed, claude, cors, json, leerDias, patchDia, system, userFrom, ymdCL } from "./_shared.ts";
+import { addDays, admin, allowed, claude, cors, json, leerDias, leerMemoria, patchDia, system, userFrom, ymdCL } from "./_shared.ts";
 
 // POST { modo: "manana" | "noche" | "manual" }
 // Con header x-cron-secret (tarea diaria) sincroniza a todos; con sesión, solo a esa persona.
@@ -98,11 +98,11 @@ async function syncWhoop(sb: SupabaseClient, t: Tok) {
 async function notaCoach(sb: SupabaseClient, userId: string, modo: string) {
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return;
   const hoy = ymdCL();
-  const ctx = await leerDias(sb, userId, addDays(hoy, -6), addDays(hoy, 1));
+  const [ctx, mem] = await Promise.all([leerDias(sb, userId, addDays(hoy, -6), addDays(hoy, 2)), leerMemoria(sb, userId)]);
   const pedido = modo === "manana"
-    ? `Escribe la nota de la mañana para hoy (${hoy}): mira su recuperación y sueño del WHOOP y el plan de hoy, y dile en 2-3 frases cómo encarar el día (normal o más suave, y por qué). Solo la nota, sin saludo largo.`
+    ? `Escribe la nota de la mañana para hoy (${hoy}): mira su recuperación y sueño del WHOOP y el plan de hoy. Si durmió mal o la recuperación está baja, AJUSTA el plan de hoy con la herramienta ajustar_dia. Luego responde solo con la nota para ella, en 2-3 frases: cómo encarar el día y, si cambiaste algo, qué y por qué.`
     : `Escribe el resumen de la noche de hoy (${hoy}): compara lo que hizo (actividades de Strava y sesiones marcadas, con pulso vs. zonas) con el plan, comenta comida y sueño si hay datos, y termina con una frase sobre mañana. Máximo 4 frases. Solo la nota.`;
-  const txt = await claude(sb, userId, system(hoy, ctx), [{ role: "user", content: pedido }], false);
+  const txt = await claude(sb, userId, system(hoy, ctx, mem), [{ role: "user", content: pedido }], modo === "manana");
   if (txt) await patchDia(sb, userId, hoy, { coach: txt });
 }
 

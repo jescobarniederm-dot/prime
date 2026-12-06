@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mi Plan · Sprint</title>
+<title>Prime</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0a2a4a">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -65,6 +65,7 @@ h1 em{font-style:normal;color:var(--red)}
 .ph figcaption{font-size:12px;padding:6px 8px;display:flex;gap:6px;align-items:center;justify-content:space-between;color:var(--mut)}
 .del{border:0;background:transparent;font-size:18px;min-width:32px;min-height:32px;color:var(--mut)}
 .btnfile{display:grid;place-items:center;min-height:44px;border-radius:12px;background:var(--red);color:var(--on);font-weight:800;cursor:pointer}
+.mem summary{padding:14px 16px;font-weight:700;cursor:pointer}.memi{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .hint{font-size:13px;color:var(--mut);margin:0}
 body.out .nav,body.out .tabs{display:none}
 .banner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:12px;background:var(--soft);font-size:14px}
@@ -149,7 +150,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 10px;
 <script>
 {
 const RACE='2027-01-08';
-const TAGC={NADO:'#5cc8ff',BICI:'#ffb26b',TROTE:'#5fe39a',LADRILLO:'#c4a8ff',PESAS:'#c9d6e3',MAR:'#7ee7f2',CARRERA:'#ff7a1a',EXTRA:'#ffd36b',DESCANSO:'#a7c0d6'};
+const TAGC={NADO:'#5cc8ff',BICI:'#ffb26b',TROTE:'#5fe39a',LADRILLO:'#c4a8ff',PESAS:'#c9d6e3',MAR:'#7ee7f2',CARRERA:'#ff7a1a',EXTRA:'#ffd36b',DESCANSO:'#a7c0d6',DEPORTE:'#ff9ecf'};
 const OB={rec:'Recuperar sin cortar la racha: las adaptaciones ocurren al descansar.',int:'Velocidad y VO2 máx: correr cómodo a ritmo de carrera y aguantar el pique final.',facil:'Construir el motor aeróbico y acostumbrar tendones a correr, sin acumular cansancio.',largo:'Resistencia: que los 5 km del final se sientan cortos.',nado:'Más metros seguidos con buena respiración: tu punto débil, donde más ganas.',nadoc:'Nadar continuo y orientarte, como en aguas abiertas.',tempo:'Subir el umbral: sostener más fuerza 40 min, como la bici de la carrera.',subida:'Fuerza y potencia en piernas con bloques cortos e intensos.',ladr:'Correr justo después de pedalear: la transición.',pp:'Piernas fuertes que aguanten el desgaste y prevengan lesiones.',pup:'Espalda y hombros fuertes para nadar mejor y aguantar la postura en la bici.',parm:'Mantener la fuerza del tren superior.',core:'Estabilidad para correr eficiente y proteger la espalda.',mar:'Practicar aguas abiertas: olas, orientación, sin bordes.',ens:'Ensayar la carrera completa: ritmos, transición y equipo.',test:'Comprobar que nadas la distancia completa y tener tu referencia.',taper:'Puesta a punto: menos volumen, misma intensidad, para llegar fresca.'};
 const FAC='pulso 135–150 lpm';
 const T={F:'Día fuerte',N:'Día normal',R:'Recuperación',D:'Descanso',C:'Carrera'};
@@ -239,7 +240,7 @@ function head(){
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
   $('#kbar').style.display=tab==='comida'?'block':'none';
 }
-const ses=(s,i,h)=>`<div class="ses${h?' done':''}"><button class="chk" data-s="${i}" aria-pressed="${!!h}" aria-label="Marcar ${esc(s[1])}"></button><div><div class="t"><span class="tag" style="background:${TAGC[s[0]]}">${s[0]}</span>${esc(s[1])}</div>${s[2]?`<div class="d">${esc(s[2])}</div>`:''}<div class="o">→ ${esc(OB[s[3]]||'')}</div></div></div>`;
+const ses=(s,i,h)=>{const ob=OB[s[3]]||s[3]||'';return `<div class="ses${h?' done':''}"><button class="chk" data-s="${i}" aria-pressed="${!!h}" aria-label="Marcar ${esc(s[1])}"></button><div><div class="t"><span class="tag" style="background:${TAGC[s[0]]||'#c9d6e3'}">${esc(s[0])}</span>${esc(s[1])}</div>${s[2]?`<div class="d">${esc(s[2])}</div>`:''}${ob?`<div class="o">→ ${esc(ob)}</div>`:''}</div></div>`};
 
 // ===== Fotos =====
 async function comprimir(file,max=1600){
@@ -269,7 +270,7 @@ function vHoy(){
   const p=P[cur],d=day(cur),h=d.hecho||{};
   let html='';
   if(p){const n=p.s.filter((_,i)=>h[i]).length;
-    html+=`<section class="card sec"><h2>Entrenamiento <small>${n}/${p.s.length} hecho</small></h2>${p.o?`<div class="order">Orden: ${esc(p.o)}</div>`:''}${p.s.map((s,i)=>ses(s,i,h[i])).join('')}</section>`;}
+    html+=`<section class="card sec"><h2>Entrenamiento <small>${n}/${p.s.length} hecho</small></h2>${p.aj?`<div class="coach"><b>Ajustado por el coach:</b> ${esc(p.aj)}</div>`:''}${p.o?`<div class="order">Orden: ${esc(p.o)}</div>`:''}${p.s.map((s,i)=>ses(s,i,h[i])).join('')}</section>`;}
   else html+=`<section class="card sec"><div class="empty">Este día no tiene sesiones en el plan. Igual puedes registrar cómo estuviste.</div></section>`;
   if(d.coach||d.garmin)html+=`<section class="card sec"><h2>Cómo vas</h2>${d.garmin?`<div class="coach"><b>Actividades:</b> ${esc(d.garmin)}</div>`:''}${d.coach?`<div class="coach"><b>Coach:</b> ${esc(d.coach)}</div>`:''}</section>`;
   const sb_=v=>`<button data-k="sueno" data-v="${v}" aria-pressed="${d.sueno===v}">${v[0].toUpperCase()+v.slice(1)}</button>`;
@@ -293,8 +294,9 @@ function vHoy(){
 let chat=[],busy=false,pend=null;
 async function cargarChat(){const{data}=await sb.from('sprint_chat').select('role,content,foto_path').order('created_at',{ascending:false}).limit(60);chat=(data||[]).reverse()}
 function vCoach(){
-  const sug=['¿Qué me toca hoy?','¿Cómo voy esta semana?','Dormí mal, ¿qué hago hoy?','Revisa mis actividades de ayer'];
-  $('#view').innerHTML=`<section class="card sec"><h2>Coach <small>pregúntame o cuéntame tu día</small></h2><div class="msgs" id="msgs">${chat.length?chat.map(m=>`<div class="msg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}${m.foto_path?' 📎':''}</div>`).join(''):'<div class="empty">Cuéntame cómo dormiste, qué comiste o cómo te fue entrenando, y lo anoto. Puedes mandarme el pantallazo del WHOOP o una foto de tu comida.</div>'}</div>${chat.length?'':`<div class="chips">${sug.map(x=>`<button data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<form class="cform" id="cf"><label class="foto"><input type="file" id="cimg" accept="image/*" hidden ${busy?'disabled':''}><span>${pend?'1 foto':'Foto'}</span></label><textarea id="cin" placeholder="${pend?'Foto lista: cuéntame algo o envía':'Escribe aquí…'}" ${busy?'disabled':''}></textarea><button type="submit" ${busy?'disabled':''}>${busy?'…':'Enviar'}</button></form></section>`;
+  const sug=['¿Qué me toca hoy?','¿Qué y cuánto como hoy?','Dormí mal, ajústame el día','¿Cómo voy esta semana?','Revisa mis actividades de ayer'];
+  $('#view').innerHTML=`<section class="card sec"><h2>Coach <small>pregúntame o cuéntame tu día</small></h2><div class="msgs" id="msgs">${chat.length?chat.map(m=>`<div class="msg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}${m.foto_path?' 📎':''}</div>`).join(''):'<div class="empty">Cuéntame cómo dormiste, qué comiste o cómo te fue entrenando, y lo anoto. Puedes mandarme el pantallazo del WHOOP o una foto de tu comida.</div>'}</div>${chat.length?'':`<div class="chips">${sug.map(x=>`<button data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}<div class="chips" style="padding-top:10px">${chat.length?['¿Qué me toca hoy?','¿Qué y cuánto como hoy?','Dormí mal, ajústame el día'].map(x=>`<button data-sug="${esc(x)}">${esc(x)}</button>`).join(''):''}</div><form class="cform" id="cf"><label class="foto"><input type="file" id="cimg" accept="image/*" hidden ${busy?'disabled':''}><span>${pend?'1 foto':'Foto'}</span></label><textarea id="cin" placeholder="${pend?'Foto lista: cuéntame algo o envía':'Escribe aquí…'}" ${busy?'disabled':''}></textarea><button type="submit" ${busy?'disabled':''}>${busy?'…':'Enviar'}</button></form></section>`;
+  $('#view').insertAdjacentHTML('beforeend',`<details class="card sec mem"><summary>Lo que el coach sabe de ti (${MEM.length})</summary><div class="form">${MEM.map(x=>`<div class="memi"><span><b>${esc(x.tema)}:</b> ${esc(x.texto)}</span><button class="del" data-delmem="${x.id}" aria-label="Olvidar">×</button></div>`).join('')||'<p class="hint">Todavía nada. Cuéntale tus metas, lesiones o preferencias y las va guardando.</p>'}<div class="row2"><input type="text" id="memin" placeholder="Ej: no me gusta el pescado"><div class="seg"><button data-addmem="1" aria-pressed="false">Guardar</button></div></div></div></details>`);
   const m=$('#msgs');m.scrollTop=m.scrollHeight;
 }
 async function send(text){
@@ -307,7 +309,7 @@ async function send(text){
     const r=await fetch(SB_URL+'/functions/v1/sprint-coach',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SB_KEY},body:JSON.stringify({mensaje:text,foto_path})});
     const j=await r.json();
     if(!r.ok)throw new Error(j.error||r.status);
-    await cargarChat();await cargarDias();
+    await cargarChat();await Promise.all([cargarDias(),cargarPlan(),cargarMemoria()]);
   }catch(e){chat[chat.length-1].content='No pude responder: '+(e.message||e)}
   busy=false;render();
 }
@@ -315,7 +317,7 @@ async function send(text){
 // ===== Conexiones (en Plan) =====
 async function conexiones(){
   const el=$('#conex');if(!el)return;
-  const{data}=await sb.rpc('sprint_conexiones');const on=p=>(data||[]).some(x=>x.proveedor===p);
+  let data=[];try{const r=await Promise.race([sb.rpc('sprint_conexiones'),new Promise(res=>setTimeout(()=>res({data:[]}),6000))]);data=r.data||[]}catch(e){}const on=p=>data.some(x=>x.proveedor===p);if(!$('#conex'))return;
   el.innerHTML=`<div class="seg"><button data-con="strava" aria-pressed="${on('strava')}">${on('strava')?'Strava conectado':'Conectar Strava'}</button><button data-con="whoop" aria-pressed="${on('whoop')}">${on('whoop')?'WHOOP conectado':'Conectar WHOOP'}</button><button data-sync="1" aria-pressed="false">Sincronizar ahora</button></div><p class="hint">Se sincroniza solo todos los días a las 7:30 y a las 21:30, y el coach deja su nota.</p>`;
 }
 async function fn(name,body){const{data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/'+name,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SB_KEY},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
@@ -333,6 +335,8 @@ $('#view').addEventListener('click',async e=>{const b=e.target.closest('button')
   else if(b.dataset.k){const v=b.dataset.k==='energia'?+b.dataset.v:b.dataset.v;save(cur,{[b.dataset.k]:d[b.dataset.k]===v?null:v});render()}
   else if(b.id==='exadd'){const i=$('#exsel').value,n=$('#exn').value.trim(),k=+$('#exk').value;let ex=null;if(i!=='')ex=EXTRAS[+i].slice();else if(n&&k)ex=[n,k,0,0,0];if(ex){save(cur,{extras:(d.extras||[]).concat([ex])});render()}}
   else if(b.dataset.sug){send(b.dataset.sug)}
+  else if(b.dataset.delmem){await sb.from('sprint_memoria').delete().eq('id',+b.dataset.delmem);await cargarMemoria();render()}
+  else if(b.dataset.addmem){const t=$('#memin').value.trim();if(t){await sb.from('sprint_memoria').insert({user_id:uid,tema:'yo',texto:t});await cargarMemoria();render()}}
   else if(b.dataset.delfoto){b.disabled=true;await sb.storage.from('sprint-fotos').remove([b.dataset.path]);await sb.from('sprint_fotos').delete().eq('id',+b.dataset.delfoto);pintarFotos(cur)}
   else if(b.dataset.con){try{const j=await fn('sprint-oauth',{proveedor:b.dataset.con});location.href=j.url}catch(err){banner('No se pudo conectar: '+err.message)}}
   else if(b.dataset.sync){b.textContent='Sincronizando…';try{await fn('sprint-sync',{modo:'manual'});await cargarDias();banner('Sincronizado ✓');render()}catch(err){banner('Error al sincronizar: '+err.message)}}
@@ -346,6 +350,9 @@ $('#view').addEventListener('keydown',e=>{if(e.target.id==='cin'&&e.key==='Enter
 let tmr;$('#view').addEventListener('input',e=>{const id=e.target.id;if(!['horas','recup','comi','nota','hrv','fcr','strain','suenopct'].includes(id))return;clearTimeout(tmr);const v=e.target.type==='number'?(e.target.value===''?null:Number(e.target.value)):e.target.value;const at=cur;tmr=setTimeout(()=>save(at,{[id]:v}),800)});
 
 // ===== Arranque =====
+function planFila(r){P[r.fecha]={t:r.tipo,o:r.orden||'',s:(r.sesiones||[]).map(x=>[String(x.tipo||'EXTRA'),String(x.titulo||''),String(x.detalle||''),String(x.objetivo||'')]),aj:r.motivo||''}}
+async function cargarPlan(){const{data}=await sb.from('sprint_plan').select('*');(data||[]).forEach(planFila)}
+let MEM=[];async function cargarMemoria(){const{data}=await sb.from('sprint_memoria').select('id,tema,texto').order('created_at');MEM=data||[]}
 async function cargarDias(){const{data,error}=await sb.from('sprint_dias').select('*');if(error){banner('No se pudo leer tu registro: '+error.message);return}(data||[]).forEach(r=>{D[r.fecha]=r})}
 function login(msg){
   document.body.classList.add('out');
@@ -356,17 +363,21 @@ async function start(session){
   if(!session){login();return}
   uid=session.user.id;document.body.classList.remove('out');
   if(new URLSearchParams(location.search).get('conectado')){banner('¡Conexión lista! Toca "Sincronizar ahora" en Plan para traer tus datos.');history.replaceState(null,'',location.pathname)}
-  await Promise.all([cargarDias(),cargarChat()]);render();
-  sb.channel('sprint').on('postgres_changes',{event:'*',schema:'public',table:'sprint_dias',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){D[p.new.fecha]=p.new;const a=document.activeElement;if(a&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName))return;if(tab!=='coach')render()}}).subscribe();
+  await Promise.all([cargarDias(),cargarChat(),cargarPlan(),cargarMemoria()]);render();
+  sb.channel('sprint').on('postgres_changes',{event:'*',schema:'public',table:'sprint_plan',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){planFila(p.new);if(tab!=='coach')render()}}).on('postgres_changes',{event:'*',schema:'public',table:'sprint_dias',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){D[p.new.fecha]=p.new;const a=document.activeElement;if(a&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName))return;if(tab!=='coach')render()}}).subscribe();
 }
 let started=false;
-sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_OUT'){started=false;login();return}if(session&&!started){started=true;start(session)}});
+sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(ev==='SIGNED_OUT'){started=false;login();return}if(session&&!started){started=true;start(session)}},0)});
 sb.auth.getSession().then(({data})=>{if(!data.session)login();else if(!started){started=true;start(data.session)}});
 
 function totals(d){const c=d.comida||{};let t=[0,0,0,0];MEALS.forEach((m,mi)=>m[1].forEach((f,fi)=>{if(c[mi+'_'+fi])for(let k=0;k<4;k++)t[k]+=f[2+k]}));(d.extras||[]).forEach(e=>{for(let k=0;k<4;k++)t[k]+=Number(e[1+k])||0});return t}
 function vComida(){
   const p=P[cur],d=day(cur),c=d.comida||{},g=GOAL[p?p.t:'N'];
   let html=`<section class="card sec"><div class="coach"><b>Meta de hoy: ~${g} kcal.</b> ${p&&p.t==='F'?'Día fuerte: no cortes el carbo, suma el "carbo extra" y el pre/post.':p&&p.t==='R'?'Recuperación: sáltate la Comida 4 y el carbo extra.':'Día normal: plan base.'} Proteína ~110–120 g.</div></section>`;
+  {const t=p?p.t:'N',fuerte=t==='F'||t==='C',rec=t==='R'||t==='D';
+   const pick=[[0,[0,1,2,3]],[1,[0,1,2]],[2,[0,1,2]]];if(!rec)pick.push([3,[0,1]]);if(fuerte)pick.push([4,[0,1]]);if(!rec)pick.push([4,[2]]);pick.push([5,[1]]);
+   let tot=[0,0,0,0];const lines=pick.map(([mi,fs])=>{const its=fs.map(fi=>MEALS[mi][1][fi]);its.forEach(f=>{for(let k=0;k<4;k++)tot[k]+=f[2+k]});return `<li><b>${esc(MEALS[mi][0].replace(/ ·.*/,''))}:</b> ${its.map(f=>esc(f[0]+(f[1]?' ('+f[1].split(' · ')[0]+')':''))).join(' + ')}</li>`}).join('');
+   html+=`<section class="card sec"><h2>Ejemplo para hoy <small>~${Math.round(tot[0])} kcal · ${Math.round(tot[1])} g proteína</small></h2><ul class="plist">${lines}</ul><p class="hint" style="padding:0 16px 14px">Basado en tu plan Definición-A, para hoy (${esc((T[t]||'Día normal').toLowerCase())}). Pídele al Coach "¿qué y cuánto como hoy?" para un menú ajustado a lo que ya comiste.</p></section>`;}
   MEALS.forEach((m,mi)=>{let k=0;m[1].forEach((f,fi)=>{if(c[mi+'_'+fi])k+=f[2]});
     html+=`<section class="card sec"><h2>${esc(m[0])} <small>${k} kcal</small></h2>${m[1].map((f,fi)=>{const on=!!c[mi+'_'+fi];return `<div class="food"><button class="chk" data-f="${mi}_${fi}" aria-pressed="${on}" aria-label="Marcar ${esc(f[0])}"></button><div class="n">${esc(f[0])}${f[1]?`<small>${esc(f[1])}</small>`:''}</div><div class="k">${f[2]?`<b>${f[2]}</b> kcal<br>${f[3]}P·${f[4]}C·${f[5]}G`:'—'}</div></div>`}).join('')}</section>`});
   const ex=d.extras||[];
@@ -377,7 +388,7 @@ function vComida(){
 function kbar(d,g){const t=totals(d),G=[g,120,g*.45/4,g*.25/9],N=['Kcal','Prot','Carb','Gras'];$('#kbig').innerHTML=`${Math.round(t[0])} <span>/ ${g} kcal</span>`;$('#kbars').innerHTML=t.map((v,i)=>`<div class="bar">${N[i]} ${Math.round(v)}${i?'g':''}<i><s style="width:${Math.min(100,v/G[i]*100)}%"></s></i></div>`).join('')}
 function vPlan(){
   const ds=Object.keys(P).sort();let html='',w='';
-  const W=s=>s<'2026-12-07'?'Semana 1 · 2–6 dic':s<'2026-12-14'?'Semana 2 · 7–13 dic':s<'2026-12-21'?'Semana 3 · 14–20 dic':s<'2026-12-26'?'Semana 4 · 21–25 dic':s<'2027-01-04'?'Río · 26 dic–3 ene':'Semana de carrera';
+  const W=s=>{const d=parse(s),m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7));return 'Semana del '+m.getDate()+' '+MN[m.getMonth()]};
   ds.forEach(s=>{const k=W(s);if(k!==w){html+=(w?'</div>':'')+`<div class="wk">${k}</div><div class="card sec">`;w=k}
     const p=P[s],h=day(s).hecho||{},n=p.s.filter((_,i)=>h[i]).length;
     html+=`<button class="pday" data-go="${s}"><span class="dd">${lab(s).replace(/ \w+$/,'')}</span><span class="ss">${p.s.map(x=>esc(x[0].toLowerCase())).join(' · ')}${s===TODAY?' · <b style="color:var(--red)">hoy</b>':''}</span><span class="dot${n===p.s.length&&n?' full':''}">${n}/${p.s.length}</span></button>`});
