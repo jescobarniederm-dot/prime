@@ -20,13 +20,13 @@ async function vapid(sb: SupabaseClient) {
   return { jwk: JSON.parse(m.vapid_private_jwk), pub: m.vapid_public as string, subject: "mailto:jescobarniederm@gmail.com" };
 }
 
-async function enviar(sb: SupabaseClient, userId: string, title: string, body: string, tag: string) {
+async function enviar(sb: SupabaseClient, userId: string, title: string, body: string, tag: string, url = "./") {
   const v = await vapid(sb);
   const { data: subs } = await sb.from("sprint_push").select("*").eq("user_id", userId);
   const res = [];
   for (const s of subs || []) {
     try {
-      const r = await sendPush(s, { title, body: body.slice(0, 600), tag, url: "./" }, v);
+      const r = await sendPush(s, { title, body: body.slice(0, 600), tag, url }, v);
       if (r.status === 404 || r.status === 410) await sb.from("sprint_push").delete().eq("endpoint", s.endpoint);
       res.push(r.status + (r.text ? " " + r.text : ""));
     } catch (e) { res.push("error " + (e as Error).message); }
@@ -87,6 +87,20 @@ async function tick(sb: SupabaseClient) {
         const icon = d?.recup == null ? "☀️" : d.recup >= 67 ? "🟢" : d.recup >= 34 ? "🟡" : "🔴";
         const body = (datos ? datos + "\n" : "") + (d?.coach || "Abre la app para ver tu plan de hoy.");
         if (!(await yaEnviado(sb, u.user_id, hoy, "manana", body))) res.push("manana " + (await enviar(sb, u.user_id, `${icon} Buenos días`, body, "manana")));
+      }
+    }
+
+    // Después de entrenar: si llegó una actividad nueva de hoy, pedir la evaluación
+    if (min >= 7 * 60 && min <= 22 * 60 + 30) {
+      if (!(h.manana && min >= aMin(h.manana) && min < aMin(h.manana_limite || "10:00") + 30)) await llamarSync("manual", secreto);
+      const { data: acts } = await sb.from("sprint_actividades").select("id,tipo,km,min").eq("user_id", u.user_id).eq("fecha", hoy);
+      const { data: dd } = await sb.from("sprint_dias").select("evals").eq("user_id", u.user_id).eq("fecha", hoy).maybeSingle();
+      const nEval = Object.keys((dd?.evals as object) || {}).length;
+      for (const a of acts || []) {
+        const slot = "eval-" + a.id;
+        if (hecho.has(slot) || (acts || []).length <= nEval) continue;
+        const det = `${Number(a.km) ? String(a.km).replace(".", ",") + " km en " : ""}${a.min} min`;
+        if (!(await yaEnviado(sb, u.user_id, hoy, slot, det))) res.push(slot + " " + (await enviar(sb, u.user_id, `¿Cómo te fue en ${String(a.tipo).toLowerCase()}?`, `${det}. Toca para calificarlo y que el coach ajuste lo que viene.`, slot, "./?eval=" + hoy)));
       }
     }
 

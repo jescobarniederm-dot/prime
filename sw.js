@@ -11,7 +11,7 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
-    for (const c of cs) { if (c.url.startsWith(self.registration.scope)) { c.focus(); return; } }
+    for (const c of cs) { if (c.url.startsWith(self.registration.scope)) { c.postMessage({ url }); return c.focus(); } }
     return self.clients.openWindow(url);
   }));
 });

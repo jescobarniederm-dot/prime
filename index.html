@@ -99,6 +99,16 @@ details.x.done .tt{text-decoration:line-through;color:var(--mut)}
 .btn.ghost{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(16 38 63/.08)}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 
+/* Evaluación */
+.ev{margin-top:12px;padding:12px;border-radius:12px;background:#fff;white-space:normal}
+.ev .q{font-weight:700;font-size:14px;margin-bottom:8px}
+.rpe{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-bottom:10px}
+.rpe button{height:34px;border:1.5px solid var(--line);border-radius:8px;background:#fff;font-weight:700;font-size:13px;padding:0}
+.rpe button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.ev .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.ev .seg button{min-height:38px;font-size:13px;padding:0 4px}
+.ev input{margin:10px 0}
+.score{display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--or2);color:#c45200;margin-left:6px;white-space:nowrap}
+.ev .res{font-size:14px}.ev .aj{margin-top:8px;font-size:13px;color:#c45200}
 /* Barras */
 .pbar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 2px}
 .pbar i{display:block;height:100%;border-radius:99px;background:var(--or)}
@@ -336,8 +346,16 @@ function vHoy(){
   html+=registro(d);
   $('#view').innerHTML=html;
 }
-function sesion(s,i,h){const ob=OB[s[3]]||s[3]||'',id='s'+cur+i,det=s[2]||'';const meta=det.split('\n')[0].split(' · ')[0],dm=durMin(s);
-  return `<details class="x${h?' done':''}" data-id="${id}"${op(id)}><summary><button class="chk" data-s="${i}" aria-pressed="${!!h}" aria-label="Marcar ${esc(s[1])}"></button><span class="dot" style="background:${COL[s[0]]||'#94a3b8'}"></span><span class="tx"><div class="tt">${ICO[s[0]]||''} ${esc(s[1])}</div><div class="mm">${dm?'⏱ ~'+fmtDur(dm):''}${dm&&meta&&meta!==s[1]?' · ':''}${meta&&meta!==s[1]?esc(meta.length>48?meta.slice(0,46)+'…':meta):''}</div></span><span class="ar">▸</span></summary>${det||ob?`<div class="body">${esc(det)}${ob?`<div class="ob">Para qué: ${esc(ob)}</div>`:''}</div>`:''}</details>`}
+const EVT={};
+function evalBlock(i,h){const ev=(day(cur).evals||{})[i];
+  if(ev&&ev.puntaje)return `<div class="ev"><div class="q">⭐ ${ev.puntaje}/10 <span style="font-weight:600;color:var(--mut)">· esfuerzo ${ev.rpe}/10 · ${ev.sensacion==='bien'?'💪 bien':ev.sensacion==='mal'?'😫 mal':'😐 normal'}</span></div><div class="res">${esc(ev.resumen||'')}</div>${ev.ajuste?`<div class="aj">✎ ${esc(ev.ajuste)}</div>`:''}</div>`;
+  if(ev&&!ev.puntaje&&ev.resumen)return `<div class="ev"><div class="res">${esc(ev.resumen)}</div></div>`;
+  if(ev&&ev.rpe)return `<div class="ev"><div class="q">Calificando… ⏳</div><div class="res" style="color:var(--mut)">El coach está revisando tu sesión.</div></div>`;
+  if(!h&&cur>TODAY)return '';
+  const t=EVT[cur+i]||{};
+  return `<div class="ev"><div class="q">¿Cómo te fue? Esfuerzo del 1 al 10</div><div class="rpe">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-rpe="${i}:${n}" aria-pressed="${t.rpe===n}">${n}</button>`).join('')}</div><div class="seg">${[['mal','😫 Mal'],['ok','😐 Normal'],['bien','💪 Bien']].map(([k,l])=>`<button type="button" data-sens="${i}:${k}" aria-pressed="${t.sens===k}">${l}</button>`).join('')}</div><input type="text" id="evc${i}" placeholder="Comentario (opcional)" value="${esc(t.com||'')}"><button class="btn or" type="button" data-evsend="${i}" ${t.rpe&&t.sens?'':'disabled style="opacity:.5"'}>Calificar</button></div>`}
+function sesion(s,i,h){const ob=OB[s[3]]||s[3]||'',id='s'+cur+i,det=s[2]||'',ev=(day(cur).evals||{})[i];const meta=det.split('\n')[0].split(' · ')[0],dm=durMin(s);
+  return `<details class="x${h?' done':''}" data-id="${id}"${op(id)}><summary><button class="chk" data-s="${i}" aria-pressed="${!!h}" aria-label="Marcar ${esc(s[1])}"></button><span class="dot" style="background:${COL[s[0]]||'#94a3b8'}"></span><span class="tx"><div class="tt">${ICO[s[0]]||''} ${esc(s[1])}${ev&&ev.puntaje?`<span class="score">⭐ ${ev.puntaje}/10</span>`:''}</div><div class="mm">${dm?'⏱ ~'+fmtDur(dm):''}${dm&&meta&&meta!==s[1]?' · ':''}${meta&&meta!==s[1]?esc(meta.length>48?meta.slice(0,46)+'…':meta):''}</div></span><span class="ar">▸</span></summary><div class="body">${esc(det)}${ob?`<div class="ob">Para qué: ${esc(ob)}</div>`:''}${evalBlock(i,h)}</div></details>`}
 function registro(d){const id='reg'+cur;
   const sb_=v=>`<button data-k="sueno" data-v="${v}" aria-pressed="${d.sueno===v}">${v[0].toUpperCase()+v.slice(1)}</button>`;
   const num=(k,l,st,mn,mx)=>`<label><div class="lbl">${l}</div><input type="number" inputmode="decimal" step="${st}" min="${mn}" max="${mx}" id="${k}" value="${esc(d[k]??'')}"></label>`;
@@ -464,6 +482,8 @@ async function activarAvisos(){
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 async function fn(name,body){const{data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/'+name,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SB_KEY},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
 
+function abrirEval(f){if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return;cur=f;tab='hoy';const p=P[f],ev=day(f).evals||{};if(p)p.s.forEach((_,i)=>{if(!ev[i])OPEN.add('s'+f+i)})}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const u=e.data&&e.data.url;if(!u)return;const m=/eval=([\d-]+)/.exec(u);if(m&&uid){abrirEval(m[1]);render();scrollTo(0,0)}});
 function render(){head();({hoy:vHoy,semana:vSemana,comida:vComida,coach:vCoach,ajustes:vAjustes})[tab]();if(tab==='hoy'&&OPEN.has('reg'+cur))pintarFotos(cur)}
 function irTab(t){tab=t;render();scrollTo(0,0)}
 
@@ -473,7 +493,13 @@ $('#gear').onclick=()=>irTab(tab==='ajustes'?'hoy':'ajustes');
 $('#view').addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.id;if(!id)return;if(e.target.open){OPEN.add(id);if(id.startsWith('reg'))pintarFotos(cur)}else OPEN.delete(id)},true);
 $('#view').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=day(cur);
   if(b.closest('summary')&&(b.dataset.s!=null||b.dataset.fm!=null))e.preventDefault();
-  if(b.dataset.s!=null){const h=Object.assign({},d.hecho);h[b.dataset.s]=!h[b.dataset.s];save(cur,{hecho:h});render()}
+  if(b.dataset.s!=null){const h=Object.assign({},d.hecho);h[b.dataset.s]=!h[b.dataset.s];if(h[b.dataset.s])OPEN.add('s'+cur+b.dataset.s);save(cur,{hecho:h});render()}
+  else if(b.dataset.rpe){const[i,n]=b.dataset.rpe.split(':');const t=EVT[cur+i]=EVT[cur+i]||{};t.com=($('#evc'+i)||{}).value||t.com;t.rpe=+n;render()}
+  else if(b.dataset.sens){const[i,k]=b.dataset.sens.split(':');const t=EVT[cur+i]=EVT[cur+i]||{};t.com=($('#evc'+i)||{}).value||t.com;t.sens=k;render()}
+  else if(b.dataset.evsend!=null){const i=b.dataset.evsend,t=EVT[cur+i]||{},at=cur;if(!t.rpe||!t.sens)return;t.com=($('#evc'+i)||{}).value||'';
+    const ev=Object.assign({},d.evals);ev[i]={rpe:t.rpe,sensacion:t.sens,comentario:t.com};D[at]=Object.assign({},d,{evals:ev,hecho:Object.assign({},d.hecho,{[i]:true})});delete EVT[at+i];render();
+    try{const r=await fn('sprint-evaluar',{fecha:at,i:+i,rpe:t.rpe,sensacion:t.sens,comentario:t.com});await Promise.all([cargarDias(),cargarPlan()]);if(r.eval&&r.eval.ajuste)banner('El coach ajustó tu plan: '+r.eval.ajuste);render()}
+    catch(err){const e2=Object.assign({},day(at).evals);delete e2[i];D[at]=Object.assign({},day(at),{evals:e2});EVT[at+i]=t;banner('No se pudo calificar: '+err.message);render()}}
   else if(b.dataset.fm!=null){const mi=+b.dataset.fm,c=Object.assign({},d.comida),all=MEALS[mi][1].every((_,fi)=>c[mi+'_'+fi]);MEALS[mi][1].forEach((_,fi)=>{c[mi+'_'+fi]=!all});save(cur,{comida:c});render()}
   else if(b.dataset.f){const c=Object.assign({},d.comida);c[b.dataset.f]=!c[b.dataset.f];save(cur,{comida:c});render()}
   else if(b.dataset.x!=null){const x=(d.extras||[]).slice();x.splice(+b.dataset.x,1);save(cur,{extras:x});render()}
@@ -526,6 +552,7 @@ async function start(session){
   const qs=new URLSearchParams(location.search);
   if(qs.get('error_con')){banner(qs.get('error_con'));tab='ajustes'}
   if(qs.get('conectado')){banner('¡Conexión lista! Toca "Sincronizar ahora" para traer tus datos.');tab='ajustes'}
+  if(qs.get('eval'))abrirEval(qs.get('eval'));
   if(qs.toString())history.replaceState(null,'',location.pathname);
   await Promise.all([cargarDias(),cargarChat(),cargarPlan(),cargarMemoria()]);render();
   sb.channel('sprint').on('postgres_changes',{event:'*',schema:'public',table:'sprint_plan',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){planFila(p.new);if(tab!=='coach')render()}}).on('postgres_changes',{event:'*',schema:'public',table:'sprint_dias',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){D[p.new.fecha]=p.new;const a=document.activeElement;if(a&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName))return;if(tab!=='coach')render()}}).subscribe();

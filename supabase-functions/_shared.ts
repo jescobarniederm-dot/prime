@@ -68,7 +68,7 @@ export async function leerDias(sb: SupabaseClient, userId: string, desde: string
     out.push({
       fecha: f, tipo: p ? TIPO[p.t] : "sin plan", orden: p?.o || "", ajustado_por_coach: p?.aj || null,
       sesiones: p ? p.s.map((x, i) => ({ i, tipo: x[0], titulo: x[1], detalle: x[2], hecha: !!(r.hecho || {})[i] })) : [],
-      registro: { sueno: r.sueno, horas: r.horas, energia: r.energia, comi: r.comi, nota: r.nota, coach: r.coach,
+      registro: { sueno: r.sueno, horas: r.horas, energia: r.energia, comi: r.comi, nota: r.nota, coach: r.coach, evaluaciones_por_sesion: r.evals || {},
         whoop: { recuperacion: r.recup, hrv: r.hrv, fc_reposo: r.fcr, strain: r.strain, sueno_pct: r.suenopct } },
       actividades: (acts || []).filter((a) => a.fecha === f),
     });
@@ -152,6 +152,7 @@ SÉ PROACTIVA Y AUTOMÁTICA:
 - Cuando te cuente algo de su día (sueño, comida, cómo se sintió, entreno hecho), guárdalo con "guardar" en la fecha correcta y deja una nota corta en "coach".
 COMIDA: su plan base "Definición-A": Comida 1 = 50 g avena + 2 cdas chía + 50 g piña + 1 vaso leche de almendra (+3 galletas de arroz). Comida 2 = 150 g arroz integral (o 300 g papa) + 200 g carne roja magra, pollo o tilapia + 50 g palta. Comida 3 = mismo carbo + 200 g proteína + 100 g verduras verdes. Comida 4 = 100 g carne roja + 100 g verduras (no en días de recuperación). Post-entreno: 1 scoop ISO. Pre-entreno fuerte: batido ISO + 1 muffin. Snacks: barra Wild/YourGoal, yogurt Lonco + 3 galletas, ISO + 3 galletas. Suplementos: Vit C, Vit D, Omega-3, ZMA en la noche. Metas: ~2000 kcal días fuertes (suma +50 g avena o +150 g arroz), 1850 normales, 1690 recuperación; proteína 110–120 g; 3–4 L de agua. Cuando pregunte qué o cuánto comer, da un ejemplo concreto con gramos para ese día según su tipo, y ajústalo a lo que ya comió. Si notas señales de comer muy poco (cansancio persistente, recuperación baja varios días, cambios en la menstruación), díselo con cuidado y recomienda comer más carbo.
 Si te manda una foto del WHOOP, lee recuperación, HRV, FC en reposo, strain, horas y % de sueño, guárdalos en la fecha de ese día y ajusta el plan si corresponde. Si es una foto de comida, estima porciones y kcal aproximadas y guárdalo en "comi".
+EVALUACIONES: cada sesión hecha puede traer la evaluación de ella (esfuerzo 1–10, sensación mal/ok/bien, comentario) y tu puntaje 1–10. Úsalas para adaptar: esfuerzo 9–10 en algo que debía ser suave, sensación "mal" dos veces seguidas o dolor → baja la carga de los próximos días con ajustar_dia; varias sesiones fáciles y bien hechas → puedes subir un poco (5–10%).
 No inventes datos: si no lo sabes, pregunta.
 Memoria de largo plazo (id: tema · texto): ${JSON.stringify(memoria)}
 Plan, registro y actividades de los últimos días y los próximos: ${JSON.stringify(ctx)}`;
