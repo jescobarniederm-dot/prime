@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0a2a4a">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -318,8 +318,27 @@ async function send(text){
 async function conexiones(){
   const el=$('#conex');if(!el)return;
   let data=[];try{const r=await Promise.race([sb.rpc('sprint_conexiones'),new Promise(res=>setTimeout(()=>res({data:[]}),6000))]);data=r.data||[]}catch(e){}const on=p=>data.some(x=>x.proveedor===p);if(!$('#conex'))return;
-  el.innerHTML=`<div class="seg"><button data-con="strava" aria-pressed="${on('strava')}">${on('strava')?'Strava conectado':'Conectar Strava'}</button><button data-con="whoop" aria-pressed="${on('whoop')}">${on('whoop')?'WHOOP conectado':'Conectar WHOOP'}</button><button data-sync="1" aria-pressed="false">Sincronizar ahora</button></div><p class="hint">Se sincroniza solo todos los días a las 7:30 y a las 21:30, y el coach deja su nota.</p>`;
+  el.innerHTML=`<div class="seg"><button data-con="strava" aria-pressed="${on('strava')}">${on('strava')?'Strava conectado':'Conectar Strava'}</button><button data-con="whoop" aria-pressed="${on('whoop')}">${on('whoop')?'WHOOP conectado':'Conectar WHOOP'}</button><button data-sync="1" aria-pressed="false">Sincronizar ahora</button></div><p class="hint">Se sincroniza solo cada mañana y cada noche, y el coach deja su nota.</p>
+  <div class="lbl" style="margin-top:14px">Avisos en el celular</div><div class="seg"><button data-push="1" aria-pressed="${avisosOn()}">${avisosOn()?'Avisos activados':'Activar avisos'}</button>${avisosOn()?'<button data-push="prueba" aria-pressed="false">Mandar prueba</button>':''}</div><p class="hint">Mañana (cuando el WHOOP tenga tu sueño): cómo dormiste y qué te toca · 10:30 desayuno · 13:30 almuerzo (15:00 fin de semana) · 17:00 snack · 21:00 comida · 21:30 cómo te fue.</p>`;
 }
+const VAPID='BMmQkgpluYr01z7E-g3Zo1QPvkZefusb2b0FNWwN8ebPpoxh-geZm06G3bYL6-KEJD8UGSwQotGC-p-sAz1uREc';
+function avisosOn(){try{return 'Notification' in window&&Notification.permission==='granted'&&localStorage.getItem('prime_push')==='1'}catch(e){return false}}
+function b64ToU8(s){const t=(s+'==='.slice((s.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/');const r=atob(t);return Uint8Array.from(r,c=>c.charCodeAt(0))}
+async function activarAvisos(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){banner('Para recibir avisos abre Prime desde el ícono en tu pantalla de inicio (no desde Safari).');return}
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted'){banner('No se activaron: falta dar permiso. En el iPhone: Ajustes → Notificaciones → Prime → Permitir.');return}
+  const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(VAPID)});
+  const j=sub.toJSON();
+  const{error}=await sb.from('sprint_push').upsert({endpoint:j.endpoint,user_id:uid,p256dh:j.keys.p256dh,auth:j.keys.auth});
+  if(error)throw new Error(error.message);
+  try{localStorage.setItem('prime_push','1')}catch(e){}
+  const r=await fn('sprint-notify',{prueba:true});
+  banner(r.ok?'Avisos activados ✓ Te mandé uno de prueba.':'Quedó registrado, pero el aviso de prueba falló: '+(r.resultado||[]).join(', '));
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 async function fn(name,body){const{data:{session}}=await sb.auth.getSession();const r=await fetch(SB_URL+'/functions/v1/'+name,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SB_KEY},body:JSON.stringify(body||{})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
 
 function render(){head();({hoy:vHoy,coach:vCoach,comida:vComida,plan:vPlan,hist:vHist})[tab]();if(tab==='plan'){const s=document.createElement('section');s.className='card sec';s.innerHTML='<h2>Conexiones</h2><div class="form" id="conex">Cargando…</div>';$('#view').prepend(s);conexiones()}}
@@ -339,6 +358,8 @@ $('#view').addEventListener('click',async e=>{const b=e.target.closest('button')
   else if(b.dataset.addmem){const t=$('#memin').value.trim();if(t){await sb.from('sprint_memoria').insert({user_id:uid,tema:'yo',texto:t});await cargarMemoria();render()}}
   else if(b.dataset.delfoto){b.disabled=true;await sb.storage.from('sprint-fotos').remove([b.dataset.path]);await sb.from('sprint_fotos').delete().eq('id',+b.dataset.delfoto);pintarFotos(cur)}
   else if(b.dataset.con){try{const j=await fn('sprint-oauth',{proveedor:b.dataset.con});location.href=j.url}catch(err){banner('No se pudo conectar: '+err.message)}}
+  else if(b.dataset.push==='1'){b.textContent='Activando…';try{await activarAvisos()}catch(err){banner('No se pudieron activar los avisos: '+err.message)}render()}
+  else if(b.dataset.push==='prueba'){b.textContent='Enviando…';try{const r=await fn('sprint-notify',{prueba:true});banner(r.ok?'Aviso enviado ✓':'Falló el aviso: '+(r.resultado||[]).join(', '))}catch(err){banner('Falló el aviso: '+err.message)}render()}
   else if(b.dataset.sync){b.textContent='Sincronizando…';try{await fn('sprint-sync',{modo:'manual'});await cargarDias();banner('Sincronizado ✓');render()}catch(err){banner('Error al sincronizar: '+err.message)}}
   else if(b.dataset.go){cur=b.dataset.go;tab='hoy';render();scrollTo(0,0)}});
 $('#view').addEventListener('change',async e=>{

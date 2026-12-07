@@ -34,6 +34,12 @@ async function token(sb: SupabaseClient, t: Tok): Promise<string> {
 
 const TIPOS: Record<string, string> = { Run: "Trote", Ride: "Bici", VirtualRide: "Spinning", Swim: "Nado", WeightTraining: "Pesas", Workout: "Entreno", Walk: "Caminata", EBikeRide: "Bici eléctrica" };
 
+async function resumenDia(sb: SupabaseClient, userId: string, f: string) {
+  const { data } = await sb.from("sprint_actividades").select("tipo,km,min,pulso_prom,pulso_max").eq("user_id", userId).eq("fecha", f).order("inicio");
+  const txt = (data || []).map((a) => `${a.tipo} ${Number(a.km) ? a.km + " km en " : ""}${a.min} min${a.pulso_prom ? `, pulso ${Math.round(a.pulso_prom)}${a.pulso_max ? ` (máx. ${Math.round(a.pulso_max)})` : ""}` : ""}`).join(" · ");
+  await patchDia(sb, userId, f, { garmin: txt });
+}
+
 async function syncStrava(sb: SupabaseClient, t: Tok) {
   const at = await token(sb, t);
   const after = Math.floor(Date.now() / 1000) - 4 * 86400;
@@ -52,11 +58,7 @@ async function syncStrava(sb: SupabaseClient, t: Tok) {
       raw: { id: a.id, sport_type: a.sport_type, elapsed_time: a.elapsed_time, average_speed: a.average_speed },
     });
   }
-  for (const f of fechas) {
-    const { data } = await sb.from("sprint_actividades").select("tipo,km,min,pulso_prom,pulso_max").eq("user_id", t.user_id).eq("fecha", f);
-    const txt = (data || []).map((a) => `${a.tipo} ${a.km ? a.km + " km en " : ""}${a.min} min${a.pulso_prom ? `, pulso ${Math.round(a.pulso_prom)} (máx. ${Math.round(a.pulso_max)})` : ""}`).join(" · ");
-    await patchDia(sb, t.user_id, f, { garmin: txt });
-  }
+  for (const f of fechas) await resumenDia(sb, t.user_id, f);
   return acts.length;
 }
 
@@ -87,6 +89,23 @@ async function syncWhoop(sb: SupabaseClient, t: Tok) {
     set(f, "recup", r.score?.recovery_score); set(f, "hrv", r.score?.hrv_rmssd_milli); set(f, "fcr", r.score?.resting_heart_rate);
   }
   for (const c of cyc) { if (c.score?.strain != null) set(ymdCL(new Date(c.end || Date.now())), "strain", c.score.strain); }
+  // Pulso de cada entrenamiento del WHOOP -> actividad de Strava que empieza a la misma hora (±20 min)
+  try {
+    const wos = await whoopGet(at, "/v2/activity/workout", start);
+    const { data: acts } = await sb.from("sprint_actividades").select("id,fecha,inicio").eq("user_id", t.user_id).gte("inicio", start);
+    const tocadas = new Set<string>();
+    for (const w of wos) {
+      const sc = w.score || {};
+      if (w.score_state !== "SCORED" || sc.average_heart_rate == null) continue;
+      const ws = new Date(w.start).getTime();
+      let mejor: any = null, dif = 20 * 60e3;
+      for (const a of acts || []) { const d = Math.abs(new Date(a.inicio).getTime() - ws); if (d <= dif) { dif = d; mejor = a; } }
+      if (!mejor) continue;
+      await sb.from("sprint_actividades").update({ pulso_prom: sc.average_heart_rate, pulso_max: sc.max_heart_rate ?? null }).eq("id", mejor.id);
+      tocadas.add(mejor.fecha);
+    }
+    for (const f of tocadas) await resumenDia(sb, t.user_id, f);
+  } catch (_) { /* sin permiso de workouts: seguimos con lo demás */ }
   for (const [f, v] of Object.entries(por)) {
     const { horas_w, ...rest } = v;
     const { data } = await sb.from("sprint_dias").select("horas").eq("user_id", t.user_id).eq("fecha", f).maybeSingle();
@@ -129,7 +148,7 @@ Deno.serve(async (req) => {
     const out: Record<string, unknown> = {};
     for (const uid of users) {
       const res: Record<string, unknown> = {};
-      const { data: toks } = await sb.from("sprint_tokens").select("*").eq("user_id", uid);
+      const { data: toks } = await sb.from("sprint_tokens").select("*").eq("user_id", uid).order("proveedor");
       for (const t of (toks || []) as Tok[]) {
         try { res[t.proveedor] = t.proveedor === "strava" ? await syncStrava(sb, t) : await syncWhoop(sb, t); }
         catch (e) { res[t.proveedor] = "error: " + (e as Error).message; }
