@@ -28,7 +28,7 @@ async function sign(payload: string) {
 }
 const page = (msg: string, ok: boolean) => {
   const app = Deno.env.get("APP_URL");
-  if (app && ok) return Response.redirect(app + (app.includes("?") ? "&" : "?") + "conectado=1", 302);
+  if (app) return Response.redirect(app + (app.includes("?") ? "&" : "?") + (ok ? "conectado=1" : "error_con=" + encodeURIComponent(msg)), 302);
   return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:18px system-ui;padding:32px;background:#0a2a4a;color:#fff">${msg}<br><br>Puedes cerrar esta pestaña y volver a la app.</body>`,
     { headers: { "Content-Type": "text/html; charset=utf-8" } });
 };
@@ -74,8 +74,9 @@ Deno.serve(async (req) => {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ client_id: Deno.env.get("STRAVA_CLIENT_ID"), client_secret: Deno.env.get("STRAVA_CLIENT_SECRET"), code, grant_type: "authorization_code" }),
     });
-    tok = await r.json();
-    if (!r.ok) return page("Strava rechazó la conexión.", false);
+    const txt = await r.text();
+    try { tok = JSON.parse(txt); } catch { tok = {}; }
+    if (!r.ok) { console.log("Strava token error", r.status, txt.slice(0, 500)); return page("Strava rechazó la conexión (" + r.status + ")", false); }
     tok.expires_at = new Date(tok.expires_at * 1000).toISOString();
   } else if (proveedor === "whoop") {
     const r = await fetch("https://api.prod.whoop.com/oauth/oauth2/token", {
@@ -83,8 +84,9 @@ Deno.serve(async (req) => {
       body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: REDIRECT,
         client_id: Deno.env.get("WHOOP_CLIENT_ID")!, client_secret: Deno.env.get("WHOOP_CLIENT_SECRET")! }),
     });
-    tok = await r.json();
-    if (!r.ok) return page("WHOOP rechazó la conexión.", false);
+    const txt = await r.text();
+    try { tok = JSON.parse(txt); } catch { tok = {}; }
+    if (!r.ok) { console.log("WHOOP token error", r.status, txt.slice(0, 500)); return page("WHOOP rechazó la conexión (" + r.status + ": " + (tok.error_description || tok.error || txt.slice(0, 120)) + ")", false); }
     tok.expires_at = new Date(Date.now() + (tok.expires_in || 3600) * 1000).toISOString();
   } else return page("Proveedor desconocido.", false);
 

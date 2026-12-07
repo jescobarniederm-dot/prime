@@ -362,6 +362,7 @@ function login(msg){
 async function start(session){
   if(!session){login();return}
   uid=session.user.id;document.body.classList.remove('out');
+  {const ec=new URLSearchParams(location.search).get('error_con');if(ec){banner(ec);history.replaceState(null,'',location.pathname)}}
   if(new URLSearchParams(location.search).get('conectado')){banner('¡Conexión lista! Toca "Sincronizar ahora" en Plan para traer tus datos.');history.replaceState(null,'',location.pathname)}
   await Promise.all([cargarDias(),cargarChat(),cargarPlan(),cargarMemoria()]);render();
   sb.channel('sprint').on('postgres_changes',{event:'*',schema:'public',table:'sprint_plan',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){planFila(p.new);if(tab!=='coach')render()}}).on('postgres_changes',{event:'*',schema:'public',table:'sprint_dias',filter:'user_id=eq.'+uid},p=>{if(p.new&&p.new.fecha){D[p.new.fecha]=p.new;const a=document.activeElement;if(a&&['TEXTAREA','INPUT','SELECT'].includes(a.tagName))return;if(tab!=='coach')render()}}).subscribe();
