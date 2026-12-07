@@ -85,9 +85,9 @@ export const TOOL_DEFS = [
     input_schema: { type: "object", properties: { desde: { type: "string" }, hasta: { type: "string" } }, required: ["desde", "hasta"] } },
   { name: "guardar", description: "Guarda un dato en el registro de un día. campo: coach (tu nota corta), comi (cómo comió), nota (cómo se sintió), sueno (bien|regular|mal), horas (horas dormidas), energia (1-5), recup (WHOOP recuperación %), hrv (ms), fcr (FC en reposo), strain (0-21), suenopct (rendimiento de sueño %).",
     input_schema: { type: "object", properties: { fecha: { type: "string" }, campo: { type: "string", enum: CAMPOS }, valor: { type: ["string", "number"] } }, required: ["fecha", "campo", "valor"] } },
-  { name: "ajustar_dia", description: "Crea o reemplaza el plan de entrenamiento de un día (para ajustar por mal sueño, recuperación baja, molestias o viajes, o para armar planes nuevos día por día). Reemplaza todas las sesiones de ese día. tipo_dia: F fuerte, N normal, R recuperación, D descanso, C carrera. Cada sesión: tipo (NADO, BICI, TROTE, LADRILLO, PESAS, MAR, DEPORTE, EXTRA, DESCANSO), titulo corto, detalle exacto (series, minutos, pulso o ritmo) y objetivo (para qué sirve).",
+  { name: "ajustar_dia", description: "Crea o reemplaza el plan de entrenamiento de un día (para ajustar por mal sueño, recuperación baja, molestias o viajes, o para armar planes nuevos día por día). Reemplaza todas las sesiones de ese día. tipo_dia: F fuerte, N normal, R recuperación, D descanso, C carrera. Cada sesión: tipo (NADO, BICI, TROTE, LADRILLO, PESAS, MAR, DEPORTE, EXTRA, DESCANSO), titulo corto, detalle exacto (series, minutos, pulso o ritmo) y objetivo (para qué sirve), y minutos (duración aproximada).",
     input_schema: { type: "object", properties: { fecha: { type: "string" }, tipo_dia: { type: "string", enum: ["F", "N", "R", "D", "C"] }, orden: { type: "string" }, motivo: { type: "string" },
-      sesiones: { type: "array", items: { type: "object", properties: { tipo: { type: "string", enum: ["NADO", "BICI", "TROTE", "LADRILLO", "PESAS", "MAR", "DEPORTE", "EXTRA", "DESCANSO", "CARRERA"] }, titulo: { type: "string" }, detalle: { type: "string" }, objetivo: { type: "string" } }, required: ["tipo", "titulo"] } } },
+      sesiones: { type: "array", items: { type: "object", properties: { tipo: { type: "string", enum: ["NADO", "BICI", "TROTE", "LADRILLO", "PESAS", "MAR", "DEPORTE", "EXTRA", "DESCANSO", "CARRERA"] }, titulo: { type: "string" }, detalle: { type: "string" }, objetivo: { type: "string" }, minutos: { type: "integer", description: "duración aproximada en minutos" } }, required: ["tipo", "titulo", "minutos"] } } },
       required: ["fecha", "tipo_dia", "sesiones", "motivo"] } },
   { name: "recordar", description: "Guarda en la memoria de largo plazo un dato duradero de Javiera (metas, lesiones o molestias, preferencias de comida, horarios, qué le funciona o no, resultados importantes). No guardes cosas pasajeras. tema: meta, salud, comida, entreno, vida u otro.",
     input_schema: { type: "object", properties: { tema: { type: "string" }, texto: { type: "string" } }, required: ["texto"] } },
@@ -113,7 +113,7 @@ export async function runTool(sb: SupabaseClient, userId: string, name: string, 
   if (name === "ajustar_dia") {
     if (!okDate(input.fecha) || !Array.isArray(input.sesiones)) throw new Error("dato inválido");
     const ses = input.sesiones.slice(0, 8).map((x: any) => ({ tipo: String(x.tipo || "EXTRA"), titulo: String(x.titulo || "").slice(0, 120),
-      detalle: String(x.detalle || "").slice(0, 600), objetivo: String(x.objetivo || "").slice(0, 200) }));
+      detalle: String(x.detalle || "").slice(0, 600), objetivo: String(x.objetivo || "").slice(0, 200), minutos: Math.max(0, Math.min(600, Math.round(Number(x.minutos) || 0))) }));
     const { error } = await sb.from("sprint_plan").upsert({ user_id: userId, fecha: input.fecha, tipo: input.tipo_dia || "N",
       orden: String(input.orden || "").slice(0, 200), sesiones: ses, motivo: String(input.motivo || "").slice(0, 300), updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);

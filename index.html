@@ -299,6 +299,26 @@ function proxima(){const now=new Date(),m=now.getHours()*60+now.getMinutes(),f=i
 const RES={0:'avena 50 g + chía 2 cdas + fruta + leche vegetal',1:'150 g arroz (o 300 g papa) + 200 g carne o pollo + 50 g palta',5:'yogurt Lonco + 3 galletas de arroz, o una barra de proteína',2:'150 g arroz (o 300 g papa) + 200 g proteína + verduras verdes'};
 const resumenComida=mi=>RES[mi]||'';
 
+
+// Duración estimada de cada sesión (min); el coach puede fijarla con s[4]
+function durMin(s){
+  if(s[4])return +s[4];
+  const [tp,ti,de]=s,t=(ti+' '+de),r5=x=>Math.max(5,Math.round(x/5)*5);
+  const mins=str=>[...str.matchAll(/(\d+)(?:[–-](\d+))?\s*min/g)].reduce((a,m)=>a+Number(m[2]||m[1]),0);
+  if(tp==='DESCANSO')return 0;
+  if(tp==='CARRERA')return 80;
+  if(tp==='PESAS')return /liviano|mitad/i.test(t)?35:/core/i.test(ti)?60:50;
+  if(tp==='NADO'){const l=[...t.matchAll(/(\d+)\s*largos/g)].map(m=>+m[1]);const n=l.length?Math.max(...l):(/(\d+)\s*m\b/.exec(t)?+/(\d+)\s*m\b/.exec(t)[1]/20:30);return r5(n*20/100*2.75*1.35+5)}
+  if(/intervalos/i.test(ti))return 55;
+  if(tp==='BICI'&&/subida a casa/i.test(ti))return 40;
+  if(/ensayo/i.test(ti))return 75;
+  if(tp==='LADRILLO'&&!mins(ti)){const tot=de.split('\n').reduce((a,l)=>{const m=/(\d+)\s*min:/.exec(l);if(m)return a+ +m[1];const x=mins(l);if(x)return a+x;return a+[...l.matchAll(/(\d+)\s*(?:Suave|Ritmo|fuerte|Fácil)/g)].reduce((q,y)=>q+ +y[1],0)},0);if(tot)return r5(tot+5)}
+  const a=mins(ti);if(a)return r5(a);
+  const b=mins(de);if(b)return r5(b);
+  return tp==='EXTRA'?25:tp==='MAR'?25:45;
+}
+const fmtDur=m=>m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+m%60:'');
+
 // ===== Hoy =====
 function vHoy(){
   const p=P[cur],d=day(cur),h=d.hecho||{},esHoy=cur===TODAY;
@@ -309,15 +329,15 @@ function vHoy(){
   <div class="dnav"><button data-nav="-1" aria-label="Día anterior">‹</button><span>${lab(cur)}${esHoy?' · hoy':''}</span>${esHoy?'':'<button data-nav="0">Hoy</button>'}<button data-nav="1" aria-label="Día siguiente">›</button></div></section>`;
   html+=`<div class="rings"><div class="ring">${ring(d.recup,100,recColor(d.recup),d.recup!=null?Math.round(d.recup)+'%':'–')}<div class="l">Recuperación</div></div><div class="ring">${ring(n,tot||1,'#ff7a1a',tot?n+'/'+tot:'–')}<div class="l">Entrenamiento</div></div><div class="ring">${ring(comidasHechas(d),4,'#0f5bb5',comidasHechas(d)+'/4')}<div class="l">Comidas</div></div></div>`;
   if(d.coach||d.horas)html+=`<section class="card pad"><h2>Coach <small>${d.horas?String(Math.round(d.horas*10)/10).replace('.',',')+' h de sueño':''}</small></h2>${d.coach?`<div class="coachnote">${esc(d.coach)}</div>`:'<div class="empty">Tu nota llega en la mañana.</div>'}${d.garmin?`<div class="acts">${d.garmin.split(' · ').map(a=>`<span>${esc(a)}</span>`).join('')}</div>`:''}</section>`;
-  if(p){html+=`<section class="card pad"><h2>Entrenamiento <small>${n}/${tot} listo</small></h2>${p.aj?`<div class="note"><b>Ajustado por el coach:</b> ${esc(p.aj)}</div>`:''}${p.s.map((s,i)=>sesion(s,i,h[i])).join('')}</section>`}
+  if(p){const dt=p.s.reduce((a,x)=>a+durMin(x),0);html+=`<section class="card pad"><h2>Entrenamiento <small>${dt?'~'+fmtDur(dt)+' · ':''}${n}/${tot} listo</small></h2>${p.aj?`<div class="note"><b>Ajustado por el coach:</b> ${esc(p.aj)}</div>`:''}${p.s.map((s,i)=>sesion(s,i,h[i])).join('')}</section>`}
   else html+=`<section class="card pad"><h2>Entrenamiento</h2><div class="empty">Día libre. Si haces algo, cuéntaselo al coach.</div></section>`;
   if(esHoy){const x=proxima();html+=`<section class="card pad"><h2>${x.hoy?'Próxima comida':'Mañana temprano'} <small>meta ~${GOAL[p?p.t:'N']} kcal</small></h2><div class="next"><div class="t">${x.hh}</div><div class="w"><b>${x.n}</b><span>${esc(x.mi.map(resumenComida).join(' + '))}</span></div></div></section>`}
   html+=`<div class="btns"><button class="btn" data-tab="coach">💬 Contarle al coach</button><button class="btn ghost" data-tab="comida">🍽️ Marcar comida</button></div>`;
   html+=registro(d);
   $('#view').innerHTML=html;
 }
-function sesion(s,i,h){const ob=OB[s[3]]||s[3]||'',id='s'+cur+i,det=s[2]||'';const meta=det.split('\n')[0].split(' · ')[0];
-  return `<details class="x${h?' done':''}" data-id="${id}"${op(id)}><summary><button class="chk" data-s="${i}" aria-pressed="${!!h}" aria-label="Marcar ${esc(s[1])}"></button><span class="dot" style="background:${COL[s[0]]||'#94a3b8'}"></span><span class="tx"><div class="tt">${ICO[s[0]]||''} ${esc(s[1])}</div>${meta&&meta!==s[1]?`<div class="mm">${esc(meta.length>60?meta.slice(0,58)+'…':meta)}</div>`:''}</span><span class="ar">▸</span></summary>${det||ob?`<div class="body">${esc(det)}${ob?`<div class="ob">Para qué: ${esc(ob)}</div>`:''}</div>`:''}</details>`}
+function sesion(s,i,h){const ob=OB[s[3]]||s[3]||'',id='s'+cur+i,det=s[2]||'';const meta=det.split('\n')[0].split(' · ')[0],dm=durMin(s);
+  return `<details class="x${h?' done':''}" data-id="${id}"${op(id)}><summary><button class="chk" data-s="${i}" aria-pressed="${!!h}" aria-label="Marcar ${esc(s[1])}"></button><span class="dot" style="background:${COL[s[0]]||'#94a3b8'}"></span><span class="tx"><div class="tt">${ICO[s[0]]||''} ${esc(s[1])}</div><div class="mm">${dm?'⏱ ~'+fmtDur(dm):''}${dm&&meta&&meta!==s[1]?' · ':''}${meta&&meta!==s[1]?esc(meta.length>48?meta.slice(0,46)+'…':meta):''}</div></span><span class="ar">▸</span></summary>${det||ob?`<div class="body">${esc(det)}${ob?`<div class="ob">Para qué: ${esc(ob)}</div>`:''}</div>`:''}</details>`}
 function registro(d){const id='reg'+cur;
   const sb_=v=>`<button data-k="sueno" data-v="${v}" aria-pressed="${d.sueno===v}">${v[0].toUpperCase()+v.slice(1)}</button>`;
   const num=(k,l,st,mn,mx)=>`<label><div class="lbl">${l}</div><input type="number" inputmode="decimal" step="${st}" min="${mn}" max="${mx}" id="${k}" value="${esc(d[k]??'')}"></label>`;
@@ -361,7 +381,7 @@ function vSemana(){
   const avg=a=>a.length?(a.reduce((x,y)=>x+Number(y),0)/a.length):null;
   let html=`<div class="stats"><div class="stat"><b>${tot?Math.round(done/tot*100)+'%':'–'}</b><span>entrenos hechos</span></div><div class="stat"><b>${avg(sl)!=null?String(avg(sl).toFixed(1)).replace('.',','):'–'}</b><span>h de sueño</span></div><div class="stat"><b>${avg(rc)!=null?Math.round(avg(rc))+'%':'–'}</b><span>recuperación</span></div></div>`;
   html+=`<section class="card pad"><div class="wnav"><button data-wk="-1" aria-label="Semana anterior">‹</button><span>${wkOff===0?'Esta semana':L.getDate()+' '+MN[L.getMonth()]+' – '+fin.getDate()+' '+MN[fin.getMonth()]}</span>${wkOff?'<button data-wk="0">Hoy</button>':''}<button data-wk="1" aria-label="Semana siguiente">›</button></div><div class="strip">${dias.map(s=>{const p=P[s],h=day(s).hecho||{},k=p?p.s.filter((_,i)=>h[i]).length:0;const cl=!p||p.t==='D'?'rest':k&&k===p.s.length?'full':k?'part':'';return `<button class="dayb ${cl}" data-go="${s}" aria-current="${s===TODAY}"><div class="wd">${DN[parse(s).getDay()]}</div><div class="nm">${parse(s).getDate()}</div></button>`}).join('')}</div></section>`;
-  html+=`<section class="card pad">${dias.map(s=>{const p=P[s];if(!p)return `<button class="row" data-go="${s}"><span class="dd">${lab(s).replace(/ \S+$/,'')}</span><span class="ss">Libre</span></button>`;const h=day(s).hecho||{},k=p.s.filter((_,i)=>h[i]).length;return `<button class="row" data-go="${s}"><span class="dd">${lab(s).replace(/ \S+$/,'')}${s===TODAY?'<br><small style="color:var(--or)">hoy</small>':''}</span><span class="ss">${p.s.map(x=>(ICO[x[0]]||'')+' '+esc(x[1])).join('<br>')}${p.aj?'<br><span style="color:#c45200">✎ ajustado</span>':''}</span><span class="ct${k===p.s.length&&k?' full':''}">${k}/${p.s.length}</span></button>`}).join('')}</section>`;
+  html+=`<section class="card pad">${dias.map(s=>{const p=P[s];if(!p)return `<button class="row" data-go="${s}"><span class="dd">${lab(s).replace(/ \S+$/,'')}</span><span class="ss">Libre</span></button>`;const h=day(s).hecho||{},k=p.s.filter((_,i)=>h[i]).length;return `<button class="row" data-go="${s}"><span class="dd">${lab(s).replace(/ \S+$/,'')}${s===TODAY?'<br><small style="color:var(--or)">hoy</small>':''}</span><span class="ss">${p.s.map(x=>(ICO[x[0]]||'')+' '+esc(x[1])+(durMin(x)?' <span style="opacity:.7">· '+fmtDur(durMin(x))+'</span>':'')).join('<br>')}${p.aj?'<br><span style="color:#c45200">✎ ajustado</span>':''}</span><span class="ct${k===p.s.length&&k?' full':''}">${k}/${p.s.length}</span></button>`}).join('')}</section>`;
   const id='guia';
   html+=`<section class="card pad"><details class="more" data-id="${id}"${op(id)}><summary>Guía de ritmos y piscina</summary><table><thead><tr><th>Ritmo</th><th>Trote</th><th>Bici</th></tr></thead><tbody>
   <tr><td>Fácil</td><td>135–150 lpm</td><td>bajo 140</td></tr><tr><td>Tempo</td><td>—</td><td>148–158</td></tr><tr><td>Carrera</td><td>162–172 · 4:45–4:55/km</td><td>158–168</td></tr><tr><td>Intervalos</td><td>170–180 · 4:30–4:40/km</td><td>—</td></tr></tbody></table>
@@ -480,14 +500,22 @@ $('#view').addEventListener('keydown',e=>{if(e.target.id==='cin'&&e.key==='Enter
 let tmr;$('#view').addEventListener('input',e=>{const id=e.target.id;if(!['horas','recup','comi','nota'].includes(id))return;clearTimeout(tmr);const v=e.target.type==='number'?(e.target.value===''?null:Number(e.target.value)):e.target.value;const at=cur;tmr=setTimeout(()=>save(at,{[id]:v}),800)});
 
 // ===== Arranque =====
-function planFila(r){P[r.fecha]={t:r.tipo,o:r.orden||'',s:(r.sesiones||[]).map(x=>[String(x.tipo||'EXTRA'),String(x.titulo||''),String(x.detalle||''),String(x.objetivo||'')]),aj:r.motivo||''}}
+function planFila(r){P[r.fecha]={t:r.tipo,o:r.orden||'',s:(r.sesiones||[]).map(x=>[String(x.tipo||'EXTRA'),String(x.titulo||''),String(x.detalle||''),String(x.objetivo||''),x.minutos||0]),aj:r.motivo||''}}
 async function cargarPlan(){const{data}=await sb.from('sprint_plan').select('*');(data||[]).forEach(planFila)}
 let MEM=[];async function cargarMemoria(){const{data}=await sb.from('sprint_memoria').select('id,tema,texto').order('created_at');MEM=data||[]}
 async function cargarDias(){const{data,error}=await sb.from('sprint_dias').select('*');if(error){banner('No se pudo leer tu registro: '+error.message);return}(data||[]).forEach(r=>{D[r.fecha]=r})}
-function login(msg){
+function login(msg,paso){
   document.body.classList.add('out');
-  $('#view').innerHTML=`<section class="hero"><p class="hi">Hola, Javi 👋</p><div class="sub">Entra para ver tu día.</div></section><section class="card pad"><form class="form" id="lf"><label><div class="lbl">Tu correo</div><input type="text" id="lemail" value="${EMAIL}" autocomplete="email"></label><button class="btn or" type="submit">Mandarme el link de acceso</button><p class="hint">${esc(msg||'Te llega un correo con un link: ábrelo en este mismo dispositivo y quedas dentro.')}</p></form></section>`;
-  $('#lf').onsubmit=async e=>{e.preventDefault();const em=$('#lemail').value.trim();const{error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});login(error?'Error: '+error.message:'Listo, revisa tu correo y abre el link.')};
+  const em=(window._em||EMAIL);
+  if(paso==='codigo'){
+    $('#view').innerHTML=`<section class="hero"><p class="hi">Revisa tu correo 📬</p><div class="sub">Te mandamos un código a ${esc(em)}.</div></section><section class="card pad"><form class="form" id="lc"><label><div class="lbl">Código del correo</div><input type="text" id="lcode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="font-size:24px;letter-spacing:.3em;text-align:center"></label><button class="btn or" type="submit">Entrar</button><p class="hint">${esc(msg||'Copia el código del correo y pégalo aquí. No abras el link: en el iPhone el link abre Safari y no esta app.')}</p><button class="btn ghost" type="button" id="lback">Usar otro correo o reenviar</button></form></section>`;
+    $('#lback').onclick=()=>login();
+    $('#lc').onsubmit=async e=>{e.preventDefault();const tk=$('#lcode').value.replace(/\D/g,'');if(tk.length<6){login('El código tiene 6 dígitos o más.','codigo');return}
+      const{error}=await sb.auth.verifyOtp({email:em,token:tk,type:'email'});if(error)login('Código incorrecto o vencido. Pide uno nuevo.','codigo')};
+    setTimeout(()=>{const c=$('#lcode');if(c)c.focus()},50);return;
+  }
+  $('#view').innerHTML=`<section class="hero"><p class="hi">Hola, Javi 👋</p><div class="sub">Entra para ver tu día.</div></section><section class="card pad"><form class="form" id="lf"><label><div class="lbl">Tu correo</div><input type="text" id="lemail" value="${esc(em)}" autocomplete="email"></label><button class="btn or" type="submit">Mandarme el código</button><p class="hint">${esc(msg||'Te llega un correo con un código de 6 dígitos para escribirlo aquí.')}</p></form></section>`;
+  $('#lf').onsubmit=async e=>{e.preventDefault();window._em=$('#lemail').value.trim();const{error}=await sb.auth.signInWithOtp({email:window._em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});if(error)login('Error: '+error.message);else login('','codigo')};
 }
 async function start(session){
   if(!session){login();return}
