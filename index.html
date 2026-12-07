@@ -435,6 +435,7 @@ function vAjustes(){
   $('#view').innerHTML=`<section class="card pad"><h2>Conexiones</h2><div id="conex" class="empty">Cargando…</div></section>
   <section class="card pad"><h2>Avisos en el celular</h2><div class="seg"><button data-push="1" aria-pressed="${avisosOn()}" class="${avisosOn()?'':'cta'}">${avisosOn()?'Avisos activados ✓':'Activar avisos'}</button>${avisosOn()?'<button data-push="prueba" aria-pressed="false">Mandar prueba</button>':''}</div><p class="hint">Mañana (cuando el WHOOP tenga tu sueño) · 10:30 desayuno · 13:30 almuerzo (15:00 fin de semana) · 17:00 snack · 21:00 comida · 21:30 resumen del día.</p></section>
   <section class="card pad"><h2>Lo que el coach sabe de ti <small>${MEM.length}</small></h2>${MEM.map(x=>`<div class="memi"><span><b>${esc(x.tema)}:</b> ${esc(x.texto)}</span><button class="del" data-delmem="${x.id}" aria-label="Olvidar">×</button></div>`).join('')||'<p class="empty">Todavía nada.</p>'}<div class="row2" style="margin-top:12px"><input type="text" id="memin" placeholder="Ej: no me gusta el pescado"><button class="btn" data-addmem="1" style="min-height:44px">Guardar</button></div></section>
+  <section class="card pad"><h2>Contraseña</h2><form class="form" id="pwf"><input type="password" id="pw1" autocomplete="new-password" placeholder="Nueva contraseña (mínimo 8)"><button class="btn" type="submit">Guardar contraseña</button></form><p class="hint">Con ella entras desde el ícono de inicio sin esperar correos.</p></section>
   <section class="card pad"><button class="btn ghost" data-out="1">Cerrar sesión</button></section>`;
   conexiones();
 }
@@ -495,7 +496,8 @@ $('#view').addEventListener('change',async e=>{
   if(e.target.id==='cimg'){const f=e.target.files&&e.target.files[0];if(f){pend=f;render()}}
   if(e.target.id==='ffile'){const f=e.target.files&&e.target.files[0];if(!f)return;const at=cur;$('#fotolist').innerHTML='<div class="empty">Subiendo…</div>';try{await subirFoto(f,at,$('#ftipo').value);pintarFotos(at)}catch(err){banner('No se pudo subir la foto: '+(err.message||err))}}
 });
-$('#view').addEventListener('submit',e=>{e.preventDefault();const t=$('#cin');if(t)send(t.value)});
+$('#view').addEventListener('submit',async e=>{if(e.target.id==='pwf'){e.preventDefault();const v=$('#pw1').value;if(v.length<8){banner('La contraseña debe tener al menos 8 caracteres.');return}const{error}=await sb.auth.updateUser({password:v});$('#pw1').value='';banner(error?'No se pudo guardar: '+error.message:'Contraseña guardada ✓ Ya puedes entrar con ella desde el ícono.');return}
+  if(e.target.id!=='cf')return;e.preventDefault();const t=$('#cin');if(t)send(t.value)});
 $('#view').addEventListener('keydown',e=>{if(e.target.id==='cin'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(e.target.value)}});
 let tmr;$('#view').addEventListener('input',e=>{const id=e.target.id;if(!['horas','recup','comi','nota'].includes(id))return;clearTimeout(tmr);const v=e.target.type==='number'?(e.target.value===''?null:Number(e.target.value)):e.target.value;const at=cur;tmr=setTimeout(()=>save(at,{[id]:v}),800)});
 
@@ -514,8 +516,9 @@ function login(msg,paso){
       const{error}=await sb.auth.verifyOtp({email:em,token:tk,type:'email'});if(error)login('Código incorrecto o vencido. Pide uno nuevo.','codigo')};
     setTimeout(()=>{const c=$('#lcode');if(c)c.focus()},50);return;
   }
-  $('#view').innerHTML=`<section class="hero"><p class="hi">Hola, Javi 👋</p><div class="sub">Entra para ver tu día.</div></section><section class="card pad"><form class="form" id="lf"><label><div class="lbl">Tu correo</div><input type="text" id="lemail" value="${esc(em)}" autocomplete="email"></label><button class="btn or" type="submit">Mandarme el código</button><p class="hint">${esc(msg||'Te llega un correo con un código de 6 dígitos para escribirlo aquí.')}</p></form></section>`;
-  $('#lf').onsubmit=async e=>{e.preventDefault();window._em=$('#lemail').value.trim();const{error}=await sb.auth.signInWithOtp({email:window._em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});if(error)login('Error: '+error.message);else login('','codigo')};
+  $('#view').innerHTML=`<section class="hero"><p class="hi">Hola, Javi 👋</p><div class="sub">Entra para ver tu día.</div></section>${msg?`<div class="note">${esc(msg)}</div>`:''}<section class="card pad"><form class="form" id="lp"><label><div class="lbl">Tu correo</div><input type="email" id="lemail" value="${esc(em)}" autocomplete="username"></label><label><div class="lbl">Contraseña</div><input type="password" id="lpass" autocomplete="current-password"></label><button class="btn or" type="submit">Entrar</button></form></section><section class="card pad"><form class="form" id="lf"><p class="hint" style="margin:0">¿Todavía no tienes contraseña? Entra con un código por correo y créala en ⚙️.</p><button class="btn ghost" type="submit">Mandarme un código</button></form></section>`;
+  $('#lp').onsubmit=async e=>{e.preventDefault();window._em=$('#lemail').value.trim();const{error}=await sb.auth.signInWithPassword({email:window._em,password:$('#lpass').value});if(error)login(/invalid/i.test(error.message)?'Correo o contraseña incorrectos.':'Error: '+error.message)};
+  $('#lf').onsubmit=async e=>{e.preventDefault();window._em=$('#lemail').value.trim();const{error}=await sb.auth.signInWithOtp({email:window._em,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});if(error)login(/rate|limit/i.test(error.message)?'Se alcanzó el máximo de correos por hora. Prueba en una hora o entra con contraseña.':'Error: '+error.message);else login('','codigo')};
 }
 async function start(session){
   if(!session){login();return}
