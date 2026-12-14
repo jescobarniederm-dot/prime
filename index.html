@@ -156,6 +156,21 @@ ul.pl{margin:0;padding-left:18px;font-size:14px}ul.pl li{margin-bottom:6px}
 .foto{flex:none;display:grid;place-items:center;width:48px;border-radius:16px;background:var(--soft);font-size:20px;cursor:pointer}
 .cform button{flex:none;width:56px;border:0;border-radius:16px;background:var(--or);color:#fff;font-weight:800;font-size:18px}
 
+
+/* Chat */
+.card.chat{display:flex;flex-direction:column;height:calc(100dvh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:380px;margin-bottom:0}
+.card.chat .msgs{flex:1;max-height:none;min-height:0}
+.msg .tx{white-space:pre-wrap;word-break:break-word}
+.msg b{font-weight:800}
+.msg .li{display:block;padding-left:16px;position:relative}.msg .li::before{content:"•";position:absolute;left:3px}
+.msg.conf{padding:4px}.msg.conf .tx{padding:6px 10px 6px}
+.msg img{display:block;max-width:100%;width:220px;border-radius:14px}
+.msg.cola{opacity:.6}.msg .st{font-size:11px;opacity:.8;padding:0 10px 4px;text-align:right}
+.think{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px}
+.dots{display:inline-flex;gap:4px}.dots i{width:7px;height:7px;border-radius:99px;background:var(--blue);opacity:.35;animation:dot 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.fotoprev{display:none;align-items:flex-start;gap:6px;margin-top:10px}.fotoprev img{width:72px;height:72px;object-fit:cover;border-radius:12px}
 /* Formularios */
 .form{display:grid;gap:14px}
 .lbl{font-size:13px;font-weight:700;color:var(--mut);margin-bottom:6px}
@@ -427,25 +442,50 @@ function vComida(){
 }
 
 // ===== Coach =====
-let chat=[],busy=false,pend=null;
-async function cargarChat(){const{data}=await sb.from('sprint_chat').select('role,content,foto_path').order('created_at',{ascending:false}).limit(60);chat=(data||[]).reverse()}
+let chat=[],busy=false,pend=null,pendURL=null;const COLA=[];const FURL={};
+async function cargarChat(){const{data}=await sb.from('sprint_chat').select('role,content,foto_path').order('created_at',{ascending:false}).limit(60);
+  chat=(data||[]).reverse().filter(m=>String(m.content||'').trim()||m.foto_path);
+  const faltan=chat.map(m=>m.foto_path).filter(p=>p&&p!=='x'&&!FURL[p]);
+  if(faltan.length){try{const{data:u}=await sb.storage.from('sprint-fotos').createSignedUrls(faltan,3600*12);(u||[]).forEach(x=>{if(x.signedUrl)FURL[x.path]=x.signedUrl})}catch(e){}}}
+// Markdown simple: **negrita**, *cursiva*, listas con - o •, y saltos de línea
+function md(t){let h=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*(?=[\s.,;:!?)]|$)/g,'$1<i>$2</i>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>');
+  return h.split('\n').map(l=>/^\s*[-•]\s+/.test(l)?'<span class="li">'+l.replace(/^\s*[-•]\s+/,'')+'</span>':l).join('\n').replace(/\n?(<span class="li">)/g,'$1').replace(/(<\/span>)\n/g,'$1')}
+const FASES=['Revisando tu día','Mirando tu WHOOP y Strava','Pensando qué decirte','Escribiendo'];
+function burbuja(m){
+  if(m.pensando)return `<div class="msg assistant think"><span class="dots"><i></i><i></i><i></i></span><span class="fase" id="fase">${FASES[0]}…</span></div>`;
+  const u=m.role==='user',src=m.local||(m.foto_path&&FURL[m.foto_path]),soloFoto=/^Te mando una foto\.?$/i.test(String(m.content||'').trim());
+  return `<div class="msg ${u?'user':'assistant'}${src?' conf':''}${m.cola?' cola':''}">${src?`<img src="${esc(src)}" alt="Foto enviada">`:''}${m.content&&!soloFoto?`<div class="tx">${u?esc(m.content):md(m.content)}</div>`:(soloFoto&&!src?'<div class="tx">📷 Foto</div>':'')}${m.cola?'<div class="st">en cola…</div>':''}</div>`}
+function pintarMsgs(){const el=$('#msgs');if(!el)return;
+  el.innerHTML=chat.length?chat.map(burbuja).join(''):'<div class="empty">Cuéntame cómo dormiste, qué comiste o cómo te fue, y lo anoto. También puedes mandarme una foto.</div>';
+  el.scrollTop=el.scrollHeight}
+function pintarFoto(){const l=$('#fotoprev');if(!l)return;l.innerHTML=pend?`<img src="${esc(pendURL)}" alt="Foto lista"><button type="button" class="del" data-quitafoto="1" aria-label="Quitar foto">×</button>`:'';l.style.display=pend?'flex':'none'}
 function vCoach(){
-  const sug=['¿Qué me toca hoy?','¿Qué y cuánto como hoy?','Dormí mal, ajústame el día','¿Cómo voy esta semana?'];
-  $('#view').innerHTML=`<section class="card pad"><div class="msgs" id="msgs">${chat.length?chat.map(m=>`<div class="msg ${m.role==='user'?'user':'assistant'}">${esc(m.content)}${m.foto_path?' 📎':''}</div>`).join(''):'<div class="empty">Cuéntame cómo dormiste, qué comiste o cómo te fue, y lo anoto. También puedes mandarme una foto de tu comida.</div>'}</div>
-  <div class="chips sc">${sug.map(x=>`<button class="chip" data-sug="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-  <form class="cform" id="cf"><label class="foto" aria-label="Adjuntar foto"><input type="file" id="cimg" accept="image/*" hidden ${busy?'disabled':''}>${pend?'✅':'📷'}</label><textarea id="cin" rows="1" placeholder="${pend?'Foto lista: cuéntame algo':'Escríbele al coach…'}" ${busy?'disabled':''}></textarea><button type="submit" aria-label="Enviar" ${busy?'disabled':''}>${busy?'…':'↑'}</button></form></section>`;
-  const m=$('#msgs');m.scrollTop=m.scrollHeight;
+  $('#view').innerHTML=`<section class="card pad chat"><div class="msgs" id="msgs"></div>
+  <div id="fotoprev" class="fotoprev"></div>
+  <form class="cform" id="cf"><label class="foto" aria-label="Adjuntar foto"><input type="file" id="cimg" accept="image/*" hidden>📷</label><textarea id="cin" rows="1" placeholder="Escríbele al coach…"></textarea><button type="submit" aria-label="Enviar">↑</button></form></section>`;
+  pintarMsgs();pintarFoto();
 }
-async function send(text){
-  text=(text||'').trim();if(busy)return;if(!text&&pend)text='Te mando una foto.';if(!text)return;
-  const img=pend;pend=null;busy=true;
-  chat.push({role:'user',content:text,foto_path:img?'x':null});chat.push({role:'assistant',content:'Pensando…'});render();
+let faseT;
+function send(text){
+  text=(text||'').trim();if(!text&&!pend)return;
+  const img=pend,local=pendURL;pend=null;pendURL=null;
+  const m={role:'user',content:text||'Te mando una foto.',local,foto_path:null,cola:busy};
+  chat.push(m);COLA.push({m,img});
+  const t=$('#cin');if(t){t.value='';t.style.height=''}
+  pintarFoto();pintarMsgs();procesar();
+}
+async function procesar(){
+  if(busy||!COLA.length)return;busy=true;
+  const {m,img}=COLA.shift();m.cola=false;
+  const p={pensando:true};chat.push(p);pintarMsgs();
+  let k=0;clearInterval(faseT);faseT=setInterval(()=>{k=Math.min(k+1,FASES.length-1);const f=$('#fase');if(f)f.textContent=FASES[k]+'…'},3500);
   try{
-    let foto_path=null;if(img)foto_path=await subirFoto(img,TODAY,'otro','enviada al coach');
-    const j=await fn('sprint-coach',{mensaje:text,foto_path});
-    await cargarChat();await Promise.all([cargarDias(),cargarPlan(),cargarMemoria()]);
-  }catch(e){chat[chat.length-1].content='No pude responder: '+(e.message||e)}
-  busy=false;render();
+    let foto_path=null;if(img){foto_path=await subirFoto(img,TODAY,'otro','enviada al coach');m.foto_path=foto_path;if(m.local)FURL[foto_path]=m.local}
+    const j=await fn('sprint-coach',{mensaje:m.content,foto_path});
+    chat.splice(chat.indexOf(p),1,{role:'assistant',content:j.texto||'Listo.'});
+    Promise.all([cargarDias(),cargarPlan(),cargarMemoria()]).catch(()=>{});
+  }catch(e){chat.splice(chat.indexOf(p),1,{role:'assistant',content:'No pude responder: '+(e.message||e)+'. Vuelve a intentarlo.'})}
+  clearInterval(faseT);busy=false;pintarMsgs();procesar();
 }
 
 // ===== Ajustes =====
@@ -508,7 +548,7 @@ $('#view').addEventListener('click',async e=>{const b=e.target.closest('button')
   else if(b.dataset.nav!=null){const n=+b.dataset.nav;if(!n)cur=TODAY;else{const x=parse(cur);x.setDate(x.getDate()+n);cur=ymd(x)}render()}
   else if(b.dataset.wk!=null){const n=+b.dataset.wk;wkOff=n?wkOff+n:0;render()}
   else if(b.dataset.tab){irTab(b.dataset.tab)}
-  else if(b.dataset.sug){send(b.dataset.sug)}
+  else if(b.dataset.quitafoto){pend=null;pendURL=null;pintarFoto()}
   else if(b.dataset.delmem){await sb.from('sprint_memoria').delete().eq('id',+b.dataset.delmem);await cargarMemoria();render()}
   else if(b.dataset.addmem){const t=$('#memin').value.trim();if(t){await sb.from('sprint_memoria').insert({user_id:uid,tema:'yo',texto:t});await cargarMemoria();render()}}
   else if(b.dataset.delfoto){b.disabled=true;await sb.storage.from('sprint-fotos').remove([b.dataset.path]);await sb.from('sprint_fotos').delete().eq('id',+b.dataset.delfoto);pintarFotos(cur)}
@@ -519,13 +559,13 @@ $('#view').addEventListener('click',async e=>{const b=e.target.closest('button')
   else if(b.dataset.out){await sb.auth.signOut()}
   else if(b.dataset.go){cur=b.dataset.go;irTab('hoy')}});
 $('#view').addEventListener('change',async e=>{
-  if(e.target.id==='cimg'){const f=e.target.files&&e.target.files[0];if(f){pend=f;render()}}
+  if(e.target.id==='cimg'){const f=e.target.files&&e.target.files[0];if(f){pend=f;pendURL=URL.createObjectURL(f);pintarFoto();const t=$('#cin');if(t)t.focus()}e.target.value=''}
   if(e.target.id==='ffile'){const f=e.target.files&&e.target.files[0];if(!f)return;const at=cur;$('#fotolist').innerHTML='<div class="empty">Subiendo…</div>';try{await subirFoto(f,at,$('#ftipo').value);pintarFotos(at)}catch(err){banner('No se pudo subir la foto: '+(err.message||err))}}
 });
 $('#view').addEventListener('submit',async e=>{if(e.target.id==='pwf'){e.preventDefault();const v=$('#pw1').value;if(v.length<8){banner('La contraseña debe tener al menos 8 caracteres.');return}const{error}=await sb.auth.updateUser({password:v});$('#pw1').value='';banner(error?'No se pudo guardar: '+error.message:'Contraseña guardada ✓ Ya puedes entrar con ella desde el ícono.');return}
   if(e.target.id!=='cf')return;e.preventDefault();const t=$('#cin');if(t)send(t.value)});
 $('#view').addEventListener('keydown',e=>{if(e.target.id==='cin'&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(e.target.value)}});
-let tmr;$('#view').addEventListener('input',e=>{const id=e.target.id;if(!['horas','recup','comi','nota'].includes(id))return;clearTimeout(tmr);const v=e.target.type==='number'?(e.target.value===''?null:Number(e.target.value)):e.target.value;const at=cur;tmr=setTimeout(()=>save(at,{[id]:v}),800)});
+let tmr;$('#view').addEventListener('input',e=>{if(e.target.id==='cin'){e.target.style.height='auto';e.target.style.height=Math.min(140,e.target.scrollHeight)+'px';return}const id=e.target.id;if(!['horas','recup','comi','nota'].includes(id))return;clearTimeout(tmr);const v=e.target.type==='number'?(e.target.value===''?null:Number(e.target.value)):e.target.value;const at=cur;tmr=setTimeout(()=>save(at,{[id]:v}),800)});
 
 // ===== Arranque =====
 function planFila(r){P[r.fecha]={t:r.tipo,o:r.orden||'',s:(r.sesiones||[]).map(x=>[String(x.tipo||'EXTRA'),String(x.titulo||''),String(x.detalle||''),String(x.objetivo||''),x.minutos||0]),aj:r.motivo||''}}

@@ -18,8 +18,16 @@ Deno.serve(async (req) => {
     // historial (últimos 20 mensajes)
     const { data: hist } = await sb.from("sprint_chat").select("role,content").eq("user_id", user.id)
       .order("created_at", { ascending: false }).limit(20);
-    let h = (hist || []).reverse();
-    while (h.length && h[0].role !== "user") h = h.slice(1);
+    // Historial limpio: sin mensajes vacíos y sin dos seguidos del mismo rol
+    const h: { role: string; content: string }[] = [];
+    for (const m of (hist || []).reverse()) {
+      const c = String(m.content || "").trim();
+      if (!c) continue;
+      if (h.length && h[h.length - 1].role === m.role) h[h.length - 1].content += "\n" + c;
+      else h.push({ role: m.role, content: c });
+    }
+    while (h.length && h[0].role !== "user") h.shift();
+    const pendiente = h.length && h[h.length - 1].role === "user" ? h.pop()!.content : "";
 
     // contenido del mensaje nuevo (con foto si hay)
     const content: any[] = [];
@@ -30,7 +38,7 @@ Deno.serve(async (req) => {
       const mt = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
       content.push({ type: "image", source: { type: "base64", media_type: mt, data: encodeBase64(new Uint8Array(await blob.arrayBuffer())) } });
     }
-    content.push({ type: "text", text: texto });
+    content.push({ type: "text", text: (pendiente ? "(Antes te escribí, sin respuesta: " + pendiente + ")\n" : "") + texto });
 
     await sb.from("sprint_chat").insert({ user_id: user.id, role: "user", content: texto, foto_path: foto_path || null });
 

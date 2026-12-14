@@ -163,6 +163,7 @@ export async function claude(sb: SupabaseClient, userId: string, sys: string, me
   if (!key) throw new Error("Falta ANTHROPIC_API_KEY en los secretos de Supabase");
   const model = Deno.env.get("ANTHROPIC_MODEL") || "claude-sonnet-5-5";
   const msgs = [...messages];
+  let empujado = false;
   for (let step = 0; step < 10; step++) {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -171,9 +172,20 @@ export async function claude(sb: SupabaseClient, userId: string, sys: string, me
     });
     if (!r.ok) throw new Error("Claude API " + r.status + ": " + (await r.text()).slice(0, 300));
     const res = await r.json();
-    msgs.push({ role: "assistant", content: res.content });
+    const content = (res.content || []).filter((c: any) => c.type !== "text" || (c.text || "").trim());
+    if (content.length) msgs.push({ role: "assistant", content });
     if (res.stop_reason !== "tool_use") {
-      return res.content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+      const texto = content.filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n").trim();
+      if (texto) return texto;
+      console.log("respuesta vacía", res.stop_reason, JSON.stringify(res).slice(0, 600));
+      if (empujado) return "Listo, ya quedó hecho. Revisa la pestaña Hoy para ver los cambios.";
+      // Terminó sin escribir nada: le pedimos que responda en texto
+      empujado = true;
+      const nudge = { type: "text", text: "(Responde ahora a Javiera con un mensaje breve en texto: lo que hiciste o la respuesta a su pregunta.)" };
+      const last = msgs[msgs.length - 1];
+      if (last && last.role === "user") last.content = [...(Array.isArray(last.content) ? last.content : [{ type: "text", text: String(last.content) }]), nudge];
+      else msgs.push({ role: "user", content: [nudge] });
+      continue;
     }
     const results = [];
     for (const c of res.content) {
